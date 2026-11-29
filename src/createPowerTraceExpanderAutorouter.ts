@@ -42,6 +42,7 @@ export class SolverAutorouterAdapter<TSolver extends CompatibleSolver>
   private timeoutId: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private cycleCount = 0;
+  private activeRunId = 0;
   private readonly getOutput: (solver: TSolver) => SimplifiedPcbTrace[];
   private readonly getPhase: (solver: TSolver) => string;
   private readonly onComplete?: (traces: SimplifiedPcbTrace[]) => void;
@@ -79,10 +80,12 @@ export class SolverAutorouterAdapter<TSolver extends CompatibleSolver>
     this.isRouting = true;
     this.stopped = false;
     this.cycleCount = 0;
-    void this.runCycleAndQueueNextCycle();
+    const runId = ++this.activeRunId;
+    void this.runCycleAndQueueNextCycle(runId);
   }
 
   stop() {
+    this.activeRunId += 1;
     this.stopped = true;
     this.isRouting = false;
     if (this.timeoutId !== undefined) clearTimeout(this.timeoutId);
@@ -90,6 +93,7 @@ export class SolverAutorouterAdapter<TSolver extends CompatibleSolver>
   }
 
   solveSync() {
+    this.stop();
     this.solver.solve();
     if (this.solver.failed) {
       throw new Error(this.solver.error ?? "Autorouting solver failed");
@@ -99,8 +103,13 @@ export class SolverAutorouterAdapter<TSolver extends CompatibleSolver>
     return traces;
   }
 
-  private async runCycleAndQueueNextCycle() {
-    if (!this.isRouting || this.stopped) return;
+  private isRunCanceled(runId: number) {
+    return !this.isRouting || this.stopped || runId !== this.activeRunId;
+  }
+
+  private async runCycleAndQueueNextCycle(runId: number) {
+    if (this.isRunCanceled(runId)) return;
+    this.timeoutId = undefined;
     try {
       if (this.solver.solved || this.solver.failed) {
         this.finish();
@@ -113,12 +122,12 @@ export class SolverAutorouterAdapter<TSolver extends CompatibleSolver>
         Date.now() - startTime < 250 &&
         !this.solver.solved &&
         !this.solver.failed &&
-        !this.stopped
+        !this.isRunCanceled(runId)
       ) {
         this.solver.step();
       }
 
-      if (this.stopped) return;
+      if (this.isRunCanceled(runId)) return;
       const elapsedMs = Math.max(1, Date.now() - startTime);
       this.cycleCount += 1;
       const progressEvent: AutorouterProgressEvent & {
@@ -133,17 +142,18 @@ export class SolverAutorouterAdapter<TSolver extends CompatibleSolver>
         debugGraphics: this.solver.preview(),
       };
       this.emit("progress", progressEvent);
+      if (this.isRunCanceled(runId)) return;
 
       if (this.solver.solved || this.solver.failed) {
         this.finish();
         return;
       }
       this.timeoutId = setTimeout(
-        () => void this.runCycleAndQueueNextCycle(),
+        () => void this.runCycleAndQueueNextCycle(runId),
         0,
       );
     } catch (error) {
-      this.isRouting = false;
+      if (runId === this.activeRunId) this.isRouting = false;
       this.emit("error", {
         type: "error",
         error: error instanceof Error ? error : new Error(String(error)),
