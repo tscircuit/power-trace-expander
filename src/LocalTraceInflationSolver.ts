@@ -424,10 +424,7 @@ export class LocalTraceInflationSolver extends BaseSolver {
       replacement[0]!.width,
       originalStart.width,
     );
-    replacement[replacement.length - 1]!.width = Math.max(
-      replacement[replacement.length - 1]!.width,
-      originalEnd.width,
-    );
+    replacement[replacement.length - 1]!.width = originalEnd.width;
     trace.route.splice(
       range.startIndex,
       range.endIndex - range.startIndex + 1,
