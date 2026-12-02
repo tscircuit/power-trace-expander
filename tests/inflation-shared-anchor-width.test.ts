@@ -63,7 +63,7 @@ const createProblem = (): SimpleRouteJson => ({
   ],
 });
 
-test("inflation widens a shared anchor into a foreign via", (): void => {
+test("inflation keeps a shared anchor at its original width", (): void => {
   const problem = createProblem();
   const solver = new LocalTraceInflationSolver({
     simpleRouteJson: problem,
@@ -98,14 +98,12 @@ test("inflation widens a shared anchor into a foreign via", (): void => {
 
   expect(anchor.x).toBe(0);
   expect(anchor.y).toBe(-1);
-  expect(anchor.width).toBe(0.4);
-  expect(nextPoint.width).toBe(0.15);
+  expect(anchor.width).toBe(0.15);
 
   const via = problem.obstacles[0]!;
   const gap =
     distancePointToSegment(via.center, anchor, nextPoint) -
     via.width / 2 -
     anchor.width / 2;
-  expect(gap).toBeLessThan(0.1);
-  expect(gap).toBeCloseTo(-0.005, 5);
+  expect(gap).toBeGreaterThanOrEqual(0.1);
 });
