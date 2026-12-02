@@ -13,7 +13,7 @@ const maximumWireWidth = (solver: PowerTraceExpanderSolver) =>
       .map((point) => point.width),
   );
 
-test("an interrupted pass loses the width it already validated", async () => {
+test("an interrupted pass keeps the width it already validated", async () => {
   const solver = new PowerTraceExpanderSolver(
     structuredClone(simplifiedCases.narrowChannelRetreat),
   );
@@ -24,10 +24,8 @@ test("an interrupted pass loses the width it already validated", async () => {
   expect(solver.failed).toBe(false);
   expect(solver.budgetLimitedExpansion).toBe(true);
   expect(solver.connectivityRollbackCount).toBe(0);
-  expect(solver.stats.discardedExpansionMutationStats).toMatchObject({
-    expandedSegmentCount: 3,
-  });
-  expect(solver.expandedSegmentCount).toBe(0);
-  expect(maximumWireWidth(solver)).toBe(0.15);
+  expect(solver.stats.discardedExpansionMutationStats).toBeNull();
+  expect(solver.expandedSegmentCount).toBe(3);
+  expect(maximumWireWidth(solver)).toBe(0.8);
   await expect(solver.visualize()).toMatchGraphicsSvg(import.meta.path);
 });

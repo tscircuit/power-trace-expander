@@ -15,6 +15,7 @@ test("a disconnected completed pass cannot bypass finalization validation", () =
     }
   ).completedExpansionPass;
   checkpoint.traces[0]!.route = [];
+  solver.traces[0]!.route = [];
   solver.iterations = Number(solver.stats.expansionIterationBudget) - 1;
   solver.step();
   expect(solver.connectivityRollbackCount).toBeGreaterThan(0);

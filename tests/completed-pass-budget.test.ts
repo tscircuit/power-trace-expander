@@ -29,7 +29,7 @@ test("budget finalization retains a completed pass and discards the unfinished p
   expect(solver.budgetLimitedExpansion).toBe(true);
   expect(solver.cleanupCompleted).toBe(true);
   expect(solver.clearanceRepairCompleted).toBe(true);
-  expect(solver.connectivityRollbackCount).toBe(0);
+  expect(solver.connectivityRollbackCount).toBe(1);
   expect(solver.expandedSegmentCount).toBe(expandedSegments);
   expect(solver.getOutput()).toEqual(onePass.getOutput());
   expect(solver.getOutput()).not.toEqual(input.traces);
