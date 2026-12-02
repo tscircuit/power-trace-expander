@@ -521,6 +521,10 @@ export class PowerTraceExpanderSolver extends BaseSolver {
     this.activeInflationKey = null;
     this.activeInflationWidth = null;
     this.layerAttempt = null;
+    if (this.tryKeepInFlightExpansionAtBudget()) {
+      this.startCleanup();
+      return;
+    }
     this.discardInFlightExpansion();
     if (this.completedExpansionPass) {
       const checkpoint = this.completedExpansionPass;
@@ -535,6 +539,14 @@ export class PowerTraceExpanderSolver extends BaseSolver {
       this.rebuildObstacleIndex();
     }
     this.startCleanup();
+  }
+
+  private tryKeepInFlightExpansionAtBudget() {
+    if (this.acceptConnectivityCheckpoint(this.traces, "expansion")) {
+      this.discardedExpansionMutationStats = null;
+      return true;
+    }
+    return false;
   }
 
   private discardInFlightExpansion() {

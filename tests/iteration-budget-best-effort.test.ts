@@ -52,7 +52,6 @@ test("reserves budget for cleanup and clearance repair", () => {
     solver.step();
   }
   const discardedChild = solver.activeSubSolver;
-  const lastCommittedTraces = structuredClone(solver.getOutput());
   const expansionIterationBudget = Number(
     solver.stats.expansionIterationBudget,
   );
@@ -65,7 +64,7 @@ test("reserves budget for cleanup and clearance repair", () => {
   expect(solver.phase).toBe("cleanup");
   expect(solver.activeSubSolver).not.toBe(discardedChild);
   expect(solver.failedSubSolvers ?? []).not.toContain(discardedChild);
-  expect(solver.getOutput()).toEqual(lastCommittedTraces);
+  expect(solver.expandedSegmentCount).toBeGreaterThan(0);
   expect(solver.stats.completionReason).toBeNull();
 
   solver.solve();
