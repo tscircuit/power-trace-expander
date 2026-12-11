@@ -1,3 +1,4 @@
+import { segmentToSegmentMinDistance } from "@tscircuit/math-utils";
 import Flatbush from "flatbush";
 import type {
   IndexedObstacle,
@@ -230,17 +231,18 @@ export const createBoardOutlineClearanceChecker = (
     // A segment starting inside can only leave through a boundary edge.
     if (!inside) return false;
 
-    const threshold = Math.max(0, clearance - 1e-9);
-    const envelope = clearance + 1e-9;
     const candidates = index.search(
-      Math.min(start.x, end.x) - envelope,
-      Math.min(start.y, end.y) - envelope,
-      Math.max(start.x, end.x) + envelope,
-      Math.max(start.y, end.y) + envelope,
+      Math.min(start.x, end.x) - clearance,
+      Math.min(start.y, end.y) - clearance,
+      Math.max(start.x, end.x) + clearance,
+      Math.max(start.y, end.y) + clearance,
     );
     for (const edgeIndex of candidates) {
       const edge = edges[edgeIndex]!;
-      if (segmentsWithinDistance(start, end, edge.start, edge.end, threshold)) {
+      const distance = segmentToSegmentMinDistance(
+        start, end, edge.start, edge.end,
+      );
+      if (distance === 0 || distance < clearance) {
         return false;
       }
     }

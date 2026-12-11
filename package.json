@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tscircuit/math-utils": "0.0.39",
     "@tscircuit/solver-utils": "^0.0.19",
     "flatbush": "git+https://github.com/seveibar/flatbush.git#420df716eb7ce727162fa22ecef7e1ceb9040f33",
     "graphics-debug": "^0.0.96"
