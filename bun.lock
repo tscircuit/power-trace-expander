@@ -5,6 +5,7 @@
     "": {
       "name": "@tscircuit/power-trace-expander",
       "dependencies": {
+        "@tscircuit/math-utils": "0.0.39",
         "@tscircuit/solver-utils": "^0.0.19",
         "flatbush": "git+https://github.com/seveibar/flatbush.git#420df716eb7ce727162fa22ecef7e1ceb9040f33",
         "graphics-debug": "^0.0.96",
@@ -300,7 +301,7 @@
 
     "@tscircuit/matchpack": ["@tscircuit/matchpack@0.0.39", "", { "peerDependencies": { "typescript": "^5" } }, "sha512-N1npxH/Lne9DFpO2DW5PKQDW/+2mYwRCgH5PJjfDCDdkcRwS57+QO9WWDaP62IDCOTTPB54TAMHkZGoVMz9Yxg=="],
 
-    "@tscircuit/math-utils": ["@tscircuit/math-utils@0.0.36", "", { "peerDependencies": { "typescript": "^5.0.0" } }, "sha512-HwHS3do6CLQFnLGd0f3+kQzGfENFllpt5ZFWF9gfw2k5Rc5VSxSJi8/MLfHEgaMgrnMCZ5Hqh3DlUD6U3pMXyg=="],
+    "@tscircuit/math-utils": ["@tscircuit/math-utils@0.0.39", "", { "peerDependencies": { "typescript": "^5.0.0" } }, "sha512-dDcRqAvvP2hlaDsim4nKn89EW7E5UWi9ZoDq6AhtS8Mz1lbEPYTL911+rs5JpUjFMq01VWRbPi/OoqraFQzF1g=="],
 
     "@tscircuit/mm": ["@tscircuit/mm@0.0.8", "", { "peerDependencies": { "typescript": "^5.0.0" } }, "sha512-nl7nxE7AhARbKuobflI0LUzoir7+wJyvwfPw6bzA/O0Q3YTcH3vBkU/Of+V/fp6ht+AofiCXj7YAH9E446138Q=="],
 
