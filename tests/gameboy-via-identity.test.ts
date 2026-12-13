@@ -20,6 +20,19 @@ test("Game Boy power expansion beside an unchanged shared via", async (): Promis
   expect(solver.solved).toBe(true);
   expect(solver.failed).toBe(false);
   const traces = solver.getOutput();
+  for (const connectionName of ["source_net_2", "source_net_3"]) {
+    const supplyTraces = traces.filter(
+      (trace) => trace.connection_name === connectionName,
+    );
+    expect(supplyTraces.length).toBeGreaterThan(0);
+    for (const trace of supplyTraces) {
+      expect(
+        trace.route.every(
+          (point) => point.route_type !== "wire" || point.width === 0.4,
+        ),
+      ).toBe(true);
+    }
+  }
   await expect(
     getPowerTraceGraphics({
       problem: problem as Parameters<
