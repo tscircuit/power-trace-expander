@@ -792,7 +792,8 @@ export class SpatialObstacleIndex {
     }
     if (item.exactShape?.type === "circle") {
       const { center, radius } = item.exactShape;
-      return `${objectId}:${item.kind}:${routeRange}:${center.x},${center.y}:${radius}`;
+      // Subdividing a trace does not change its physical via.
+      return `${objectId}:${item.kind}:${center.x},${center.y}:${radius}`;
     }
     if (item.exactShape?.type === "polygon") {
       return `${objectId}:${item.kind}:${routeRange}:${item.exactShape.points
