@@ -124,25 +124,69 @@ export class LayerAwareGridRouteSolver extends BaseSolver {
     const radius =
       Math.max(problem.traceWidth, problem.viaDiameter) / 2 +
       problem.obstacleIndex.clearance;
+    const hasInteriorX =
+      problem.bounds.minX + radius <= problem.bounds.maxX - radius;
+    const hasInteriorY =
+      problem.bounds.minY + radius <= problem.bounds.maxY - radius;
+    const lowerBoundX = hasInteriorX
+      ? Math.max(
+          problem.bounds.minX,
+          Math.min(
+            problem.bounds.minX + radius,
+            problem.start.x,
+            problem.end.x,
+          ),
+        )
+      : problem.bounds.minX;
+    const upperBoundX = hasInteriorX
+      ? Math.min(
+          problem.bounds.maxX,
+          Math.max(
+            problem.bounds.maxX - radius,
+            problem.start.x,
+            problem.end.x,
+          ),
+        )
+      : problem.bounds.maxX;
+    const lowerBoundY = hasInteriorY
+      ? Math.max(
+          problem.bounds.minY,
+          Math.min(
+            problem.bounds.minY + radius,
+            problem.start.y,
+            problem.end.y,
+          ),
+        )
+      : problem.bounds.minY;
+    const upperBoundY = hasInteriorY
+      ? Math.min(
+          problem.bounds.maxY,
+          Math.max(
+            problem.bounds.maxY - radius,
+            problem.start.y,
+            problem.end.y,
+          ),
+        )
+      : problem.bounds.maxY;
     const minX = clamp(
       Math.min(problem.start.x, problem.end.x) - problem.searchPadding,
-      problem.bounds.minX + radius,
-      problem.bounds.maxX - radius,
+      lowerBoundX,
+      upperBoundX,
     );
     const maxX = clamp(
       Math.max(problem.start.x, problem.end.x) + problem.searchPadding,
-      problem.bounds.minX + radius,
-      problem.bounds.maxX - radius,
+      lowerBoundX,
+      upperBoundX,
     );
     const minY = clamp(
       Math.min(problem.start.y, problem.end.y) - problem.searchPadding,
-      problem.bounds.minY + radius,
-      problem.bounds.maxY - radius,
+      lowerBoundY,
+      upperBoundY,
     );
     const maxY = clamp(
       Math.max(problem.start.y, problem.end.y) + problem.searchPadding,
-      problem.bounds.minY + radius,
-      problem.bounds.maxY - radius,
+      lowerBoundY,
+      upperBoundY,
     );
     const alignedMinX =
       Math.floor((minX - problem.gridOffset.x) / problem.gridSize) *
@@ -709,20 +753,34 @@ export class LayerAwareGridRouteSolver extends BaseSolver {
   }
 
   private removeRedundantCollinearPoints(points: SearchNode[]) {
-    return points.filter((point, index, allPoints) => {
-      if (index === 0 || index === allPoints.length - 1) return true;
-      const previous = allPoints[index - 1]!;
-      const next = allPoints[index + 1]!;
-      const cross =
-        (point.x - previous.x) * (next.y - point.y) -
-        (point.y - previous.y) * (next.x - point.x);
-      const sameWidth =
-        Math.abs(
-          this.getSafeSegmentWidth(previous, point) -
-            this.getSafeSegmentWidth(point, next),
-        ) < 1e-9;
-      return Math.abs(cross) > 1e-8 || !sameWidth;
-    });
+    if (points.length <= 2) return points;
+    const kept: SearchNode[] = [points[0]!];
+    for (let index = 1; index < points.length - 1; index++) {
+      const previous = kept[kept.length - 1]!;
+      const point = points[index]!;
+      const next = points[index + 1]!;
+      const v1x = point.x - previous.x;
+      const v1y = point.y - previous.y;
+      const v2x = next.x - point.x;
+      const v2y = next.y - point.y;
+      const cross = v1x * v2y - v1y * v2x;
+      const dot = v1x * v2x + v1y * v2y;
+      if (Math.abs(cross) <= 1e-8 && dot >= -1e-9) {
+        const previousWidth = this.getSafeSegmentWidth(previous, point);
+        const nextWidth = this.getSafeSegmentWidth(point, next);
+        const mergedWidth = this.getSafeSegmentWidth(previous, next);
+        if (
+          previousWidth > 0 &&
+          Math.abs(previousWidth - nextWidth) < 1e-9 &&
+          Math.abs(mergedWidth - previousWidth) < 1e-9
+        ) {
+          continue;
+        }
+      }
+      kept.push(point);
+    }
+    kept.push(points[points.length - 1]!);
+    return kept;
   }
 
   private pointToCell(point: Point) {
