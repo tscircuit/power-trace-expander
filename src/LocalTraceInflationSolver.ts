@@ -89,10 +89,16 @@ export class LocalTraceInflationSolver extends BaseSolver {
 
   constructor(
     inputProblem: LocalTraceInflationProblem,
-    connectionNameResolver = new ConnectionNameResolver(
-      inputProblem.simpleRouteJson,
-      inputProblem.traces,
-    ),
+    {
+      connectionNameResolver = new ConnectionNameResolver(
+        inputProblem.simpleRouteJson,
+        inputProblem.traces,
+      ),
+      previousIndex,
+    }: {
+      connectionNameResolver?: ConnectionNameResolver;
+      previousIndex?: SpatialObstacleIndex;
+    } = {},
   ) {
     super();
     this.inputProblem = structuredClone(inputProblem);
@@ -108,6 +114,7 @@ export class LocalTraceInflationSolver extends BaseSolver {
       inputProblem.powerTraceIndex,
       [],
       this.connectionNameResolver,
+      { previousIndex },
     );
     this.activeSubSolver = null;
     this.MAX_ITERATIONS = 25_000;
@@ -256,6 +263,7 @@ export class LocalTraceInflationSolver extends BaseSolver {
       this.currentBlocker.traceIndex,
       this.createInflatedCorridorItems(),
       this.connectionNameResolver,
+      { previousIndex: this.blockerIndex },
     );
     this.activeSubSolver = new ElasticTracePushSolver({
       trace,
