@@ -1704,7 +1704,10 @@ export class PowerTraceExpanderSolver extends BaseSolver {
         corridor,
         maxRerouteLength: 10,
       },
-      this.connectionNameResolver,
+      {
+        connectionNameResolver: this.connectionNameResolver,
+        previousIndex: this.obstacleIndex,
+      },
     );
     this.phase = "try-trace-inflation";
     return true;
@@ -1824,7 +1827,10 @@ export class PowerTraceExpanderSolver extends BaseSolver {
         corridor,
         maxRerouteLength: 10,
       },
-      this.connectionNameResolver,
+      {
+        connectionNameResolver: this.connectionNameResolver,
+        previousIndex: this.obstacleIndex,
+      },
     );
     this.phase = "try-trace-inflation";
     return true;
@@ -2873,7 +2879,11 @@ export class PowerTraceExpanderSolver extends BaseSolver {
       this.traceIndex,
       [],
       this.connectionNameResolver,
-      this.phase === "widen-in-place-at-search-limit",
+      {
+        useDirectionIndependentTraceClearances:
+          this.phase === "widen-in-place-at-search-limit",
+        previousIndex: this.obstacleIndex,
+      },
     );
   }
 

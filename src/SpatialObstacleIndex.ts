@@ -33,6 +33,21 @@ type LayerCollisionIndex = {
 
 type ConnectionNames = IndexedObstacle["connectionNames"];
 
+/** Index items of one trace with a copy of the copper they describe. */
+type IndexedTrace = {
+  route: SimplifiedPcbTrace["route"];
+  routeThicknessMode: SimplifiedPcbTrace["route_thickness_mode"];
+  isDynamic: boolean;
+  connectionNames: ConnectionNames;
+  items: IndexedObstacle[];
+};
+
+type SpatialObstacleIndexOptions = {
+  useDirectionIndependentTraceClearances?: boolean;
+  /** Index of the same board to take over the items of unchanged traces from. */
+  previousIndex?: SpatialObstacleIndex;
+};
+
 const getBoardLayers = (layerCount: number) => [
   "top",
   ...Array.from(
@@ -41,6 +56,37 @@ const getBoardLayers = (layerCount: number) => [
   ),
   ...(layerCount > 1 ? ["bottom"] : []),
 ];
+
+const haveSameCopper = (
+  a: SimplifiedPcbTrace["route"],
+  b: SimplifiedPcbTrace["route"],
+): boolean =>
+  a.length === b.length &&
+  a.every((first, index) => {
+    const second = b[index]!;
+    if (first.route_type === "wire") {
+      return (
+        second.route_type === "wire" &&
+        first.x === second.x &&
+        first.y === second.y &&
+        first.layer === second.layer &&
+        first.width === second.width &&
+        first.start_width === second.start_width &&
+        first.end_width === second.end_width
+      );
+    }
+    if (first.route_type === "via") {
+      return (
+        second.route_type === "via" &&
+        first.x === second.x &&
+        first.y === second.y &&
+        first.via_diameter === second.via_diameter &&
+        first.via_hole_diameter === second.via_hole_diameter
+      );
+    }
+    // Other route points add no index items.
+    return first.route_type === second.route_type;
+  });
 
 export class SpatialObstacleIndex {
   readonly items: IndexedObstacle[];
@@ -67,6 +113,8 @@ export class SpatialObstacleIndex {
   private readonly connectionNameResolver: ConnectionNameResolver;
   private readonly connectedPads: ConnectedPad[];
   private readonly dynamicTraceIndex?: number;
+  private readonly useDirectionIndependentTraceClearances: boolean;
+  private readonly indexedTraces = new Map<string, IndexedTrace>();
 
   constructor(
     simpleRouteJson: SimpleRouteJson,
@@ -77,8 +125,13 @@ export class SpatialObstacleIndex {
       simpleRouteJson,
       traces,
     ),
-    private readonly useDirectionIndependentTraceClearances = false,
+    {
+      useDirectionIndependentTraceClearances = false,
+      previousIndex,
+    }: SpatialObstacleIndexOptions = {},
   ) {
+    this.useDirectionIndependentTraceClearances =
+      useDirectionIndependentTraceClearances;
     this.bounds = simpleRouteJson.bounds;
     if (simpleRouteJson.boardOutline) {
       this.checkBoardOutlineClearance = createBoardOutlineClearanceChecker(
@@ -108,6 +161,11 @@ export class SpatialObstacleIndex {
       simpleRouteJson.min_via_hole_diameter ??
       simpleRouteJson.minViaHoleDiameter ??
       0.3;
+    const previousTraces =
+      previousIndex?.useDirectionIndependentTraceClearances ===
+      useDirectionIndependentTraceClearances
+        ? previousIndex.indexedTraces
+        : undefined;
     this.items = [
       ...simpleRouteJson.obstacles.flatMap((obstacle, obstacleIndex) =>
         createObstacleIndexItems(obstacle).map((item) => ({
@@ -115,8 +173,11 @@ export class SpatialObstacleIndex {
           copperObjectId: `obstacle:${obstacleIndex}`,
         })),
       ),
-      ...this.createTraceItems(simpleRouteJson.fixedTraces ?? [], true),
-      ...this.createTraceItems(traces),
+      ...this.createTraceItems(simpleRouteJson.fixedTraces ?? [], {
+        fixed: true,
+        previousTraces,
+      }),
+      ...this.createTraceItems(traces, { fixed: false, previousTraces }),
       ...extraItems,
     ];
     this.maxIndexedViaHoleDiameter = this.items.reduce(
@@ -178,7 +239,10 @@ export class SpatialObstacleIndex {
 
   private createTraceItems(
     traces: SimplifiedPcbTrace[],
-    fixed = false,
+    {
+      fixed,
+      previousTraces,
+    }: { fixed: boolean; previousTraces?: ReadonlyMap<string, IndexedTrace> },
   ): IndexedObstacle[] {
     const items: IndexedObstacle[] = [];
     for (let traceIndex = 0; traceIndex < traces.length; traceIndex++) {
@@ -186,10 +250,6 @@ export class SpatialObstacleIndex {
       const indexedTraceIndex = fixed ? undefined : traceIndex;
       const copperObjectId = `${fixed ? "fixed-trace" : "trace"}:${traceIndex}`;
       const isDynamicTrace = !fixed && traceIndex === this.dynamicTraceIndex;
-      const clearanceSegments =
-        !isDynamicTrace && this.useDirectionIndependentTraceClearances
-          ? getDirectionIndependentTraceClearanceSegments(trace)
-          : undefined;
       const connectionNames = [
         trace.connection_name,
         trace.source_trace_id,
@@ -197,6 +257,26 @@ export class SpatialObstacleIndex {
         ...(trace.mergedConnectionNames ?? []),
         ...(trace.connectsTo ?? []),
       ].filter((name): name is string => Boolean(name));
+      const previousTrace = previousTraces?.get(copperObjectId);
+      if (
+        previousTrace &&
+        previousTrace.isDynamic === isDynamicTrace &&
+        previousTrace.routeThicknessMode === trace.route_thickness_mode &&
+        previousTrace.connectionNames.length === connectionNames.length &&
+        previousTrace.connectionNames.every(
+          (name, nameIndex) => name === connectionNames[nameIndex],
+        ) &&
+        haveSameCopper(previousTrace.route, trace.route)
+      ) {
+        this.indexedTraces.set(copperObjectId, previousTrace);
+        for (const item of previousTrace.items) items.push(item);
+        continue;
+      }
+      const firstItemIndex = items.length;
+      const clearanceSegments =
+        !isDynamicTrace && this.useDirectionIndependentTraceClearances
+          ? getDirectionIndependentTraceClearanceSegments(trace)
+          : undefined;
 
       for (let routeIndex = 0; routeIndex < trace.route.length; routeIndex++) {
         const point = trace.route[routeIndex]!;
@@ -263,6 +343,14 @@ export class SpatialObstacleIndex {
           }),
         );
       }
+      this.indexedTraces.set(copperObjectId, {
+        // Solvers edit route points in place.
+        route: trace.route.map((point) => ({ ...point })),
+        routeThicknessMode: trace.route_thickness_mode,
+        isDynamic: isDynamicTrace,
+        connectionNames,
+        items: items.slice(firstItemIndex),
+      });
     }
     return items;
   }

@@ -763,7 +763,10 @@ export class PowerTraceCleanupSolver extends BaseSolver {
         corridor: repair.corridor,
         maxRerouteLength: this.maxRerouteLength,
       },
-      this.connectionNameResolver,
+      {
+        connectionNameResolver: this.connectionNameResolver,
+        previousIndex: this.obstacleIndex,
+      },
     );
   }
 
@@ -1542,7 +1545,10 @@ export class PowerTraceCleanupSolver extends BaseSolver {
         corridor,
         maxRerouteLength: this.maxRerouteLength,
       },
-      this.connectionNameResolver,
+      {
+        connectionNameResolver: this.connectionNameResolver,
+        previousIndex: this.obstacleIndex,
+      },
     );
     this.phase = "shove-clearance";
   }
@@ -2009,6 +2015,7 @@ export class PowerTraceCleanupSolver extends BaseSolver {
         : this.traceIndices?.[this.traceCursor],
       [],
       this.connectionNameResolver,
+      { previousIndex: this.obstacleIndex },
     );
   }
 
