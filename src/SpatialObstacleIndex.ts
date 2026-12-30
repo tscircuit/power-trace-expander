@@ -70,7 +70,7 @@ export class SpatialObstacleIndex {
 
   constructor(
     simpleRouteJson: SimpleRouteJson,
-    traces: SimplifiedPcbTrace[],
+    private readonly traces: SimplifiedPcbTrace[],
     dynamicTraceIndex?: number,
     extraItems: IndexedObstacle[] = [],
     connectionNameResolver = new ConnectionNameResolver(
@@ -254,6 +254,7 @@ export class SpatialObstacleIndex {
             base: {
               layers: [segment.layer],
               kind: "trace",
+              minTraceClearance: trace.minTraceClearance,
               connectionNames,
               copperObjectId,
               traceIndex: indexedTraceIndex,
@@ -821,9 +822,19 @@ export class SpatialObstacleIndex {
     return result;
   }
 
+  private getWireClearance(query: CollisionQuery): number {
+    if (query.isVia) return this.clearance;
+    const index =
+      query.ignoreTraceIndex !== undefined && query.ignoreTraceIndex >= 0
+        ? query.ignoreTraceIndex
+        : this.dynamicTraceIndex;
+    if (index === undefined) return this.clearance;
+    return Math.max(this.clearance, this.traces[index]?.minTraceClearance ?? 0);
+  }
+
   private getCollisionCandidates(query: CollisionQuery, layerScoped = false) {
     const maximumClearance = Math.max(
-      this.clearance,
+      this.getWireClearance(query),
       this.holeClearance,
       query.isVia ? this.minPadEdgeToPadEdgeClearance : 0,
       query.obstacleClearance ?? this.clearance,
@@ -917,6 +928,12 @@ export class SpatialObstacleIndex {
         query.ignoreRouteRange.end
     ) {
       return null;
+    }
+    if (item.kind === "trace" && !query.isVia) {
+      return (
+        query.width / 2 +
+        Math.max(this.getWireClearance(query), item.minTraceClearance ?? 0)
+      );
     }
     const itemClearance =
       query.isVia &&

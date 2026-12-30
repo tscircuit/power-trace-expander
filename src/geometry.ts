@@ -343,7 +343,8 @@ export function createSegmentIndexItems({
   width: number;
   base: Omit<IndexedObstacle, "minX" | "minY" | "maxX" | "maxY">;
 }): IndexedObstacle[] {
-  const radius = width / 2;
+  // Expand only the search bounds. Contacts and vias use the physical width.
+  const radius = width / 2 + (base.minTraceClearance ?? 0);
   const finalPoint = { x: end.x, y: end.y };
   return [
     {
@@ -376,7 +377,7 @@ export function approximateSegmentWithRects({
   const length = distance(start, end);
   const chunkLength = getApproximationChunkLength(width);
   const chunkCount = Math.max(1, Math.ceil(length / chunkLength));
-  const radius = width / 2;
+  const radius = width / 2 + (base.minTraceClearance ?? 0);
   const rects: IndexedObstacle[] = [];
 
   for (let index = 0; index < chunkCount; index++) {
