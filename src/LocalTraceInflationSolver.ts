@@ -272,17 +272,22 @@ export class LocalTraceInflationSolver extends BaseSolver {
   private findStableAnchorRange(blocker: BlockingTrace) {
     const trace = this.traces[blocker.traceIndex];
     if (!trace) return null;
+    const clearance = Math.max(
+      this.blockerIndex.clearance,
+      this.traces[this.inputProblem.powerTraceIndex]?.minTraceClearance ?? 0,
+      trace.minTraceClearance ?? 0,
+    );
     let startIndex = blocker.firstRouteIndex;
     let endIndex = blocker.lastRouteIndex;
 
     while (startIndex > 0) {
       const point = trace.route[startIndex];
-      if (isWire(point) && this.pointClearsCorridor(point)) break;
+      if (isWire(point) && this.pointClearsCorridor(point, clearance)) break;
       startIndex--;
     }
     while (endIndex < trace.route.length - 1) {
       const point = trace.route[endIndex];
-      if (isWire(point) && this.pointClearsCorridor(point)) break;
+      if (isWire(point) && this.pointClearsCorridor(point, clearance)) break;
       endIndex++;
     }
 
@@ -292,8 +297,8 @@ export class LocalTraceInflationSolver extends BaseSolver {
       !isWire(start) ||
       !isWire(end) ||
       start.layer !== end.layer ||
-      !this.pointClearsCorridor(start) ||
-      !this.pointClearsCorridor(end) ||
+      !this.pointClearsCorridor(start, clearance) ||
+      !this.pointClearsCorridor(end, clearance) ||
       startIndex >= endIndex
     ) {
       return null;
@@ -310,11 +315,10 @@ export class LocalTraceInflationSolver extends BaseSolver {
     return range;
   }
 
-  private pointClearsCorridor(point: WireRoutePoint) {
+  private pointClearsCorridor(point: WireRoutePoint, clearance: number) {
     return this.corridor.every((segment) => {
       if (segment.layer !== point.layer) return true;
-      const requiredDistance =
-        segment.width / 2 + point.width / 2 + this.blockerIndex.clearance;
+      const requiredDistance = segment.width / 2 + point.width / 2 + clearance;
       return (
         distancePointToSegment(point, segment.start, segment.end) >=
         requiredDistance - WIDTH_EPSILON
@@ -447,6 +451,8 @@ export class LocalTraceInflationSolver extends BaseSolver {
   }
 
   private createInflatedCorridorItems() {
+    const minTraceClearance =
+      this.traces[this.inputProblem.powerTraceIndex]?.minTraceClearance;
     return this.corridor.flatMap((segment) =>
       approximateSegmentWithRects({
         start: segment.start,
@@ -454,7 +460,8 @@ export class LocalTraceInflationSolver extends BaseSolver {
         width: segment.width,
         base: {
           layers: [segment.layer],
-          kind: "obstacle",
+          kind: "trace",
+          minTraceClearance,
           connectionNames: [],
         },
       }),

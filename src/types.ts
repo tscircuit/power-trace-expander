@@ -23,6 +23,8 @@ export type ViaRoutePoint = {
 export type SimplifiedPcbTrace = {
   type: "pcb_trace";
   pcb_trace_id: string;
+  /** Minimum edge gap in mm to another net's wire on the same layer. */
+  minTraceClearance?: number;
   connection_name?: string;
   source_trace_id?: string;
   rootConnectionName?: string;
@@ -165,6 +167,7 @@ export type IndexedObstacle = {
   maxY: number;
   layers: string[];
   kind: "obstacle" | "trace" | "via";
+  minTraceClearance?: number;
   obstacleKind?: "pad" | "via" | "hole" | "other";
   connectionNames: string[];
   /** Stable identity for all indexed chunks from one copper object. */
